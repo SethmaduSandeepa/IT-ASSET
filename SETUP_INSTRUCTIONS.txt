@@ -1,0 +1,39 @@
+@echo off
+REM Quick Start Guide - IT Asset Manager Setup
+REM This file shows you how to build the installer step by step
+
+echo.
+echo ========================================
+echo IT ASSET MANAGER - SETUP GUIDE
+echo ========================================
+echo.
+echo This application is ready for deployment!
+echo.
+echo BEFORE RUNNING THIS SCRIPT:
+echo 1. Make sure you have Inno Setup installed
+echo    Download: https://jrsoftware.org/isdl.php
+echo.
+echo 2. Build the executable (first time only):
+echo    - Open Command Prompt in this folder
+echo    - Run: python -m PyInstaller --onefile --windowed --name IT_Asset_Manager app.py
+echo    - Wait for completion (takes 2-5 minutes)
+echo    - Should create dist\IT_Asset_Manager.exe
+echo.
+echo.
+echo THEN BUILD THE INSTALLER:
+echo 1. Install Inno Setup if not already installed
+echo 2. Open Inno Setup IDE
+echo 3. File menu -^> Open
+echo 4. Select: IT_Asset_Manager.iss or IT_Asset_Manager_Standalone.iss
+echo 5. Build -^> Compile
+echo 6. Installer created in: setup_output\ folder
+echo.
+echo.
+echo AUTOMATED OPTION:
+echo Once you have PyInstaller, run this command once:
+echo python -m PyInstaller --onefile --windowed --name IT_Asset_Manager app.py
+echo.
+echo.
+echo For detailed guide, see: INNO_SETUP_GUIDE.md
+echo.
+pause

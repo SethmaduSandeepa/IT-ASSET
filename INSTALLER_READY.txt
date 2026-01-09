@@ -1,0 +1,68 @@
+================================================================
+IT ASSET MANAGER - INSTALLER READY
+================================================================
+
+Installation Package Successfully Created!
+
+Location: e:\it-asset-manager\setup_output\IT_Asset_Manager_Standalone_1.0.0.exe
+Size: 43.34 MB
+
+INSTALLATION INSTRUCTIONS
+==========================
+
+1. Copy IT_Asset_Manager_Standalone_1.0.0.exe to target computers
+2. Double-click the .exe file to run the installer
+3. Follow the on-screen prompts
+4. Choose installation directory (default: C:\Program Files\IT Asset Manager)
+5. Click "Install" to complete setup
+6. Application will be available in Start Menu and Desktop
+
+WHAT'S INCLUDED
+===============
+
+✓ Standalone executable (no Python installation needed)
+✓ SQLite database for asset storage
+✓ Barcode generation (Code128 format)
+✓ Barcode printing support (XB-H500B thermal printer)
+✓ Excel export functionality
+✓ All application files and documentation
+✓ Professional Windows installer with uninstall support
+
+SYSTEM REQUIREMENTS
+===================
+
+- Windows 10 or later (64-bit)
+- 100MB free disk space
+- Administrator privileges for installation
+- (Optional) XB-H500B thermal printer for printing
+
+FEATURES
+========
+
+- Add/Edit/Delete IT assets
+- Generate barcodes automatically
+- Print barcodes to thermal printer
+- Export asset data to Excel
+- Full-screen application interface
+- Keyboard-wedge barcode reader support
+- Professional barcode labels with asset information
+
+SUPPORT
+=======
+
+For technical support, refer to:
+- README.md - Application features and usage
+- DEPLOYMENT.md - Network deployment guide
+- LICENSE.txt - Software license
+
+UNINSTALLATION
+==============
+
+The application can be uninstalled through:
+- Windows Control Panel > Programs and Features
+- Search for "IT Asset Manager" and click Uninstall
+- Data files are preserved during uninstallation unless explicitly deleted
+
+================================================================
+Ready for enterprise distribution!
+================================================================

@@ -1,0 +1,46 @@
+====================================
+IT ASSET MANAGER - INSTALLER BUILD
+====================================
+
+✓ EXECUTABLE BUILT SUCCESSFULLY!
+
+Location: E:\it-asset-manager\dist\IT_Asset_Manager.exe
+Size: ~87 MB (standalone executable)
+
+NEXT STEPS TO CREATE SETUP FILE:
+
+1. Download and Install Inno Setup 6:
+   - Visit: https://jrsoftware.org/isdl.php
+   - Download "Inno Setup 6.x.x (Unicode)"
+   - Install with default settings
+
+2. After installing Inno Setup, run this command:
+   "C:\Program Files (x86)\Inno Setup 6\iscc.exe" "E:\it-asset-manager\IT_Asset_Manager.iss"
+
+3. The setup file will be created at:
+   E:\it-asset-manager\setup_output\IT_Asset_Manager_Setup_1.0.0.exe
+
+WHAT'S INCLUDED:
+- Full application executable (87 MB)
+- Automatic Start Menu shortcuts
+- Desktop shortcut option
+- Auto-launch after installation
+- Uninstall support
+- License file included
+- Creates barcodes directory
+
+FILE LOCATIONS:
+- Executable: dist\IT_Asset_Manager.exe
+- Setup Script: IT_Asset_Manager.iss
+- Setup Output: setup_output\ (will be created)
+
+INSTALLATION DETAILS:
+- Default location: C:\Program Files\IT Asset Manager
+- Requires Windows 7 or later
+- No prerequisites needed (all bundled)
+- Database: Created automatically in AppData
+- Barcodes saved to: <InstallDir>\barcodes\
+
+SHARE THE INSTALLER:
+Once built, share the .exe file from setup_output\ folder with other computers.
+Users can run it to install the application without any technical knowledge.

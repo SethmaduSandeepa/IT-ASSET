@@ -1,0 +1,128 @@
+IT ASSET MANAGER - INSTALLATION & DATA PERSISTENCE GUIDE
+=========================================================
+
+SETUP CONFIGURATION
+===================
+
+Installation Details:
+- Application Name: IT Asset Manager v1.0.0
+- Default Installation Path: C:\ProgramData\IT Asset Manager
+- Installer: IT_Asset_Manager_Setup_1.0.0.exe
+- Size: ~85 MB
+
+DATA STORAGE LOCATIONS
+======================
+
+All data is saved in the INSTALLATION DIRECTORY on the computer:
+- Installation Directory: C:\ProgramData\IT Asset Manager
+- Database File: C:\ProgramData\IT Asset Manager\assets.db
+- Barcode Files: C:\ProgramData\IT Asset Manager\barcodes\
+
+This means:
+✓ All assets and data stay on that specific computer
+✓ No data goes to AppData or cloud
+✓ Each computer has its own separate database
+✓ Barcodes are stored locally with the installation
+
+HOW IT WORKS
+============
+
+1. USER INSTALLS THE APP
+   - Runs: IT_Asset_Manager_Setup_1.0.0.exe
+   - Administrator approval required
+   - Creates folders: C:\ProgramData\IT Asset Manager\
+   - Creates folders: C:\ProgramData\IT Asset Manager\barcodes\
+
+2. APP STARTS
+   - First run: Creates assets.db (SQLite database)
+   - Creates necessary tables
+   - Initializes barcodes directory
+
+3. USER ADDS ASSETS
+   - Fills in form (Asset Tag, Type, Model, Serial, etc.)
+   - Clicks "Generate" to create barcode
+   - Clicks "Save" to store asset in database
+   - Data saved to: assets.db (local SQLite)
+   - Barcode saved to: barcodes\ folder
+
+4. DATA PERSISTENCE
+   - All data stays on that computer
+   - Database persists between app launches
+   - Barcodes remain on disk for future use
+   - Can export to Excel from that computer
+
+UNINSTALLATION
+==============
+
+When uninstalling, the installer will ask:
+"Do you want to delete your asset database and barcode files?"
+
+- Click YES: Removes all data (clean uninstall)
+- Click NO: Keeps assets.db and barcodes\ for later (data preserved)
+
+MULTI-COMPUTER SETUP
+====================
+
+To install on multiple computers:
+
+1. Copy IT_Asset_Manager_Setup_1.0.0.exe to each computer
+2. Run installer on each computer (admin access required)
+3. Each computer gets its own database and barcodes
+4. No data is shared between computers
+
+If you need to transfer data from one computer to another:
+- Export to Excel from source computer
+- Import by recreating assets on destination computer
+
+FILE STRUCTURE
+==============
+
+After installation:
+C:\ProgramData\IT Asset Manager\
+├── IT_Asset_Manager.exe          (Application executable)
+├── assets.db                      (SQLite database - created on first run)
+├── barcodes\                      (Barcode PNG files - created as generated)
+│   ├── ASSET001.png
+│   ├── ASSET002.png
+│   └── ... (more barcodes as they are generated)
+├── app.py                         (Python source - included for reference)
+├── requirements.txt               (Dependencies list)
+├── README.md                      (Documentation)
+└── LICENSE.txt                    (License file)
+
+PERMISSIONS
+===========
+
+- ProgramData folder: Writable by all users
+- Database: Can be accessed by any user on the computer
+- Barcodes: Accessible and modifiable by all users
+
+TROUBLESHOOTING
+===============
+
+If barcode generation fails:
+- Ensure write permissions to C:\ProgramData\IT Asset Manager\
+- Check disk space (at least 100 MB free)
+- Restart the application
+
+If database is corrupted:
+- Backup: assets.db.backup (automatic backup on startup)
+- Delete: assets.db (creates fresh database)
+- Restart application
+
+If barcodes folder is missing:
+- Application will recreate on first barcode generation
+- Manually create: C:\ProgramData\IT Asset Manager\barcodes\
+
+INSTALLER READY FOR DEPLOYMENT
+===============================
+
+Location: E:\it-asset-manager\setup_output\IT_Asset_Manager_Setup_1.0.0.exe
+
+Distribution:
+1. Share .exe file with other computers
+2. Users run installer (requires admin password)
+3. Application launches automatically after install
+4. Data saved locally on each computer
+
+Ready for production deployment! ✓
