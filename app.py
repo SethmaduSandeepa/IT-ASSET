@@ -50,23 +50,23 @@ try:
 except ImportError:
     PRINTER_AVAILABLE = False
 
-# Use application directory for database and barcodes
+# Use application data directory for database and barcodes
 def get_app_data_dir():
-    """Get application directory - saves data where the app is installed"""
-    # For PyInstaller executables, use the directory where the exe is located
+    """Get user's AppData directory for storing application data"""
     try:
         import sys
-        if getattr(sys, 'frozen', False):
-            # Running as compiled executable
-            app_dir = os.path.dirname(sys.executable)
+        # Use Windows AppData folder for user data (standard Windows location)
+        if 'APPDATA' in os.environ:
+            app_data = os.environ['APPDATA']
+            app_dir = os.path.join(app_data, "IT Asset Manager")
         else:
-            # Running as script
-            app_dir = os.path.dirname(os.path.abspath(__file__))
+            # Fallback for systems without APPDATA
+            home = os.path.expanduser("~")
+            app_dir = os.path.join(home, "AppData", "Roaming", "IT Asset Manager")
     except:
-        app_dir = os.path.dirname(os.path.abspath(__file__))
-    
-    if not app_dir or app_dir == "":
-        app_dir = os.getcwd()
+        # Last resort fallback
+        home = os.path.expanduser("~")
+        app_dir = os.path.join(home, "AppData", "Roaming", "IT Asset Manager")
     
     return app_dir
 
@@ -123,7 +123,26 @@ class AssetDB:
             )
             """
         )
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS repairs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                asset_tag TEXT,
+                device TEXT,
+                serial TEXT,
+                service_location TEXT,
+                contact_person TEXT,
+                contact_phone TEXT,
+                issue TEXT,
+                status TEXT,
+                date_sent TEXT,
+                notes TEXT,
+                last_updated TEXT
+            )
+            """
+        )
         self.conn.commit()
+
 
     def add_asset(self, asset):
         c = self.conn.cursor()
@@ -186,6 +205,61 @@ class AssetDB:
         c = self.conn.cursor()
         c.execute("SELECT * FROM assets WHERE asset_tag=?", (asset_tag,))
         return c.fetchone()
+
+    # Repairs CRUD methods
+    def add_repair(self, repair):
+        c = self.conn.cursor()
+        repair['last_updated'] = datetime.utcnow().isoformat()
+        c.execute(
+            """
+            INSERT INTO repairs (asset_tag, device, serial, service_location, contact_person, 
+                               contact_phone, issue, status, date_sent, notes, last_updated)
+            VALUES (:asset_tag, :device, :serial, :service_location, :contact_person, 
+                   :contact_phone, :issue, :status, :date_sent, :notes, :last_updated)
+            """,
+            repair
+        )
+        self.conn.commit()
+        return c.lastrowid
+
+    def update_repair(self, repair_id, repair):
+        c = self.conn.cursor()
+        repair['last_updated'] = datetime.utcnow().isoformat()
+        repair['id'] = repair_id
+        c.execute(
+            """
+            UPDATE repairs SET
+              asset_tag=:asset_tag,
+              device=:device,
+              serial=:serial,
+              service_location=:service_location,
+              contact_person=:contact_person,
+              contact_phone=:contact_phone,
+              issue=:issue,
+              status=:status,
+              date_sent=:date_sent,
+              notes=:notes,
+              last_updated=:last_updated
+            WHERE id=:id
+            """,
+            repair
+        )
+        self.conn.commit()
+
+    def delete_repair(self, repair_id):
+        c = self.conn.cursor()
+        c.execute("DELETE FROM repairs WHERE id=?", (repair_id,))
+        self.conn.commit()
+
+    def get_repair(self, repair_id):
+        c = self.conn.cursor()
+        c.execute("SELECT * FROM repairs WHERE id=?", (repair_id,))
+        return c.fetchone()
+
+    def get_all_repairs(self):
+        c = self.conn.cursor()
+        c.execute("SELECT * FROM repairs ORDER BY id DESC")
+        return c.fetchall()
 
 
 def section_header(parent, text, bg_color):
@@ -410,8 +484,27 @@ class AssetApp:
         style.configure('Treeview', font=('Segoe UI', 9), rowheight=24)
         style.configure('Treeview.Heading', font=('Segoe UI', 9, 'bold'))
         
+        # Create notebook (tabs)
+        self.notebook = ttk.Notebook(self.root)
+        self.notebook.pack(fill=BOTH, expand=True, padx=0, pady=0)
+        
+        # Create tabs
+        self.tab_assets = Frame(self.notebook, bg=BG_COLOR)
+        self.tab_repairs = Frame(self.notebook, bg=BG_COLOR)
+        
+        self.notebook.add(self.tab_assets, text="Assets")
+        self.notebook.add(self.tab_repairs, text="External Repairs")
+        
+        # Build Assets tab
+        self.build_assets_tab()
+        
+        # Build Repairs tab
+        self.build_repairs_tab()
+
+    def build_assets_tab(self):
+        """Build the main assets management tab"""
         # Create main paned window for resizable panels
-        paned = ttk.PanedWindow(self.root, orient='horizontal')
+        paned = ttk.PanedWindow(self.tab_assets, orient='horizontal')
         paned.pack(fill=BOTH, expand=True, padx=0, pady=0)
         
         # LEFT PANEL - FORM
@@ -503,6 +596,10 @@ class AssetApp:
         # RIGHT PANEL - ASSET LIST
         right = Frame(paned, bg=BG_COLOR)
         paned.add(right, weight=1)
+        
+        self.build_asset_list_panel(right)
+    
+    def build_asset_list_panel(self, right):
 
         # List header
         list_header = Frame(right, bg=PRIMARY_COLOR)
@@ -552,6 +649,133 @@ class AssetApp:
         tree_frame.grid_columnconfigure(0, weight=1)
         
         self.tree.bind("<Double-1>", self.on_tree_double_click)
+
+    def build_repairs_tab(self):
+        """Build the external repairs management tab"""
+        # Header
+        header = Frame(self.tab_repairs, bg=PRIMARY_COLOR)
+        header.pack(fill=X, padx=0, pady=0)
+        Label(header, text="External Repairs / Service", font=('Segoe UI', 13, 'bold'), bg=PRIMARY_COLOR, fg="white").pack(anchor="w", padx=12, pady=10)
+        
+        # Create main container
+        main_frame = Frame(self.tab_repairs, bg=BG_COLOR)
+        main_frame.pack(fill=BOTH, expand=True, padx=12, pady=12)
+        
+        # Create paned window for repairs form and list
+        repairs_paned = ttk.PanedWindow(main_frame, orient='horizontal')
+        repairs_paned.pack(fill=BOTH, expand=True)
+        
+        # LEFT PANEL - Repair Form
+        left_repairs = Frame(repairs_paned, bg=BG_COLOR, width=450)
+        repairs_paned.add(left_repairs, weight=0)
+        
+        # Repair canvas and scrollbar
+        repair_canvas = Canvas(left_repairs, bg=BG_COLOR, highlightthickness=0)
+        repair_scrollbar = ttk.Scrollbar(left_repairs, orient='vertical', command=repair_canvas.yview)
+        repair_canvas.configure(yscrollcommand=repair_scrollbar.set)
+        
+        repair_canvas.pack(side=LEFT, fill=BOTH, expand=True)
+        repair_scrollbar.pack(side=RIGHT, fill=Y)
+        
+        # Create scrollable frame
+        repair_form = Frame(repair_canvas, bg=BG_COLOR)
+        repair_canvas.create_window((0, 0), window=repair_form, anchor="nw")
+        
+        def on_repair_frame_configure(event=None):
+            repair_canvas.configure(scrollregion=repair_canvas.bbox("all"))
+        repair_form.bind("<Configure>", on_repair_frame_configure)
+        
+        # Repair Form Fields
+        self._section_label(repair_form, "Device Information")
+        self.var_repair_tag = StringVar()
+        self.var_repair_device = StringVar()
+        self.var_repair_serial = StringVar()
+        self._create_input_field(repair_form, "Asset Tag", self.var_repair_tag)
+        self._create_input_field(repair_form, "Device (Laptop/Desktop/etc)", self.var_repair_device)
+        self._create_input_field(repair_form, "Serial Number", self.var_repair_serial)
+        
+        self._section_label(repair_form, "Service Location")
+        self.var_repair_location = StringVar()
+        self.var_repair_contact_person = StringVar()
+        self.var_repair_contact_phone = StringVar()
+        self._create_input_field(repair_form, "Service Center / Location", self.var_repair_location)
+        self._create_input_field(repair_form, "Contact Person", self.var_repair_contact_person)
+        self._create_input_field(repair_form, "Contact Phone", self.var_repair_contact_phone)
+        
+        self._section_label(repair_form, "Repair Details")
+        self.var_repair_issue = StringVar()
+        self.var_repair_status = StringVar()
+        self.var_repair_date_sent = StringVar()
+        self._create_input_field(repair_form, "Issue / Problem", self.var_repair_issue)
+        self._create_input_field(repair_form, "Current Status", self.var_repair_status)
+        self._create_input_field(repair_form, "Date Sent (YYYY-MM-DD)", self.var_repair_date_sent)
+        
+        self._section_label(repair_form, "Additional Notes")
+        Label(repair_form, text="Notes", font=('Segoe UI', 9, 'bold'), bg=BG_COLOR, fg="#34495E").pack(anchor="w", padx=12, pady=(4, 2))
+        self.txt_repair_notes = Text(repair_form, font=('Segoe UI', 9), height=6, bg="white", fg=TEXT_COLOR, relief="solid", borderwidth=1)
+        self.txt_repair_notes.pack(fill=BOTH, padx=12, pady=(0, 12))
+        
+        # Action buttons
+        repair_action_frame = Frame(repair_form, bg=BG_COLOR)
+        repair_action_frame.pack(fill=X, padx=12, pady=(0, 12))
+        
+        Button(repair_action_frame, text="New", command=self.on_repair_new, font=('Segoe UI', 9, 'bold'),
+               bg=SECONDARY_COLOR, fg="white", padx=6, pady=7, relief="flat", cursor="hand2").pack(side=LEFT, padx=(0, 4), fill=X, expand=True)
+        Button(repair_action_frame, text="Save", command=self.on_repair_save, font=('Segoe UI', 9, 'bold'),
+               bg=SUCCESS_COLOR, fg="white", padx=6, pady=7, relief="flat", cursor="hand2").pack(side=LEFT, padx=(0, 4), fill=X, expand=True)
+        Button(repair_action_frame, text="Delete", command=self.on_repair_delete, font=('Segoe UI', 9, 'bold'),
+               bg=DANGER_COLOR, fg="white", padx=6, pady=7, relief="flat", cursor="hand2").pack(side=LEFT, fill=X, expand=True)
+        
+        # RIGHT PANEL - Repairs List
+        right_repairs = Frame(repairs_paned, bg=BG_COLOR)
+        repairs_paned.add(right_repairs, weight=1)
+        
+        # List header
+        repairs_list_header = Frame(right_repairs, bg=PRIMARY_COLOR)
+        repairs_list_header.pack(fill=X, padx=0, pady=0)
+        Label(repairs_list_header, text="Repairs List", font=('Segoe UI', 13, 'bold'), bg=PRIMARY_COLOR, fg="white").pack(anchor="w", padx=12, pady=10)
+        
+        # TreeView with scrollbars
+        repairs_tree_frame = Frame(right_repairs, bg=BG_COLOR)
+        repairs_tree_frame.pack(fill=BOTH, expand=True, padx=12, pady=12)
+        
+        repairs_vsb = ttk.Scrollbar(repairs_tree_frame, orient='vertical')
+        repairs_hsb = ttk.Scrollbar(repairs_tree_frame, orient='horizontal')
+        
+        self.repairs_tree = ttk.Treeview(repairs_tree_frame, columns=("id", "tag", "device", "location", "status", "date_sent", "contact"), 
+                                show="headings", yscrollcommand=repairs_vsb.set, xscrollcommand=repairs_hsb.set, height=20)
+        
+        repairs_vsb.config(command=self.repairs_tree.yview)
+        repairs_hsb.config(command=self.repairs_tree.xview)
+        
+        self.repairs_tree.heading("id", text="ID")
+        self.repairs_tree.heading("tag", text="Asset Tag")
+        self.repairs_tree.heading("device", text="Device")
+        self.repairs_tree.heading("location", text="Service Location")
+        self.repairs_tree.heading("status", text="Status")
+        self.repairs_tree.heading("date_sent", text="Date Sent")
+        self.repairs_tree.heading("contact", text="Contact")
+        
+        self.repairs_tree.column("id", width=45, anchor="center")
+        self.repairs_tree.column("tag", width=90)
+        self.repairs_tree.column("device", width=100)
+        self.repairs_tree.column("location", width=140)
+        self.repairs_tree.column("status", width=120)
+        self.repairs_tree.column("date_sent", width=100)
+        self.repairs_tree.column("contact", width=100)
+        
+        self.repairs_tree.grid(row=0, column=0, sticky='nsew')
+        repairs_vsb.grid(row=0, column=1, sticky='ns')
+        repairs_hsb.grid(row=1, column=0, sticky='ew')
+        
+        repairs_tree_frame.grid_rowconfigure(0, weight=1)
+        repairs_tree_frame.grid_columnconfigure(0, weight=1)
+        
+        self.repairs_tree.bind("<Double-1>", self.on_repairs_tree_double_click)
+        
+        # Initialize repairs data
+        self.selected_repair_id = None
+        self.refresh_repairs_list()
 
     def _section_label(self, parent, text):
         """Create a section label"""
@@ -719,7 +943,7 @@ class AssetApp:
         else:
             messagebox.showerror("Print Error", msg)
 
-    def on_field_change(self, event=None):
+    def on_field_change(self, *args):
         """Trigger auto-save when a field changes"""
         if self.auto_save_enabled and self.selected_id:
             # Cancel previous timer if exists
@@ -787,6 +1011,113 @@ class AssetApp:
             messagebox.showinfo("Exported", f"Exported to {f}")
         except Exception as e:
             messagebox.showerror("Error", f"Error exporting: {e}")
+
+    # ============ Repairs Management Methods ============
+    
+    def refresh_repairs_list(self):
+        """Refresh the repairs list in the TreeView"""
+        self.repairs_tree.delete(*self.repairs_tree.get_children())
+        rows = self.db.get_all_repairs()
+        for row in rows:
+            self.repairs_tree.insert("", "end", values=(
+                row[0],  # id
+                row[1],  # asset_tag
+                row[2],  # device
+                row[4],  # service_location
+                row[8],  # status
+                row[9],  # date_sent
+                row[5]   # contact_person
+            ))
+
+    def on_repairs_tree_double_click(self, event):
+        """Load repair record on double-click"""
+        selection = self.repairs_tree.selection()
+        if selection:
+            item = selection[0]
+            values = self.repairs_tree.item(item)['values']
+            repair_id = values[0]
+            self.load_repair(repair_id)
+
+    def load_repair(self, repair_id):
+        """Load repair record into form"""
+        row = self.db.get_repair(repair_id)
+        if row:
+            self.selected_repair_id = repair_id
+            self.var_repair_tag.set(row[1] or "")
+            self.var_repair_device.set(row[2] or "")
+            self.var_repair_serial.set(row[3] or "")
+            self.var_repair_location.set(row[4] or "")
+            self.var_repair_contact_person.set(row[5] or "")
+            self.var_repair_contact_phone.set(row[6] or "")
+            self.var_repair_issue.set(row[7] or "")
+            self.var_repair_status.set(row[8] or "")
+            self.var_repair_date_sent.set(row[9] or "")
+            self.txt_repair_notes.delete("1.0", END)
+            self.txt_repair_notes.insert("1.0", row[10] or "")
+
+    def on_repair_new(self):
+        """Clear form for new repair record"""
+        self.selected_repair_id = None
+        self.var_repair_tag.set("")
+        self.var_repair_device.set("")
+        self.var_repair_serial.set("")
+        self.var_repair_location.set("")
+        self.var_repair_contact_person.set("")
+        self.var_repair_contact_phone.set("")
+        self.var_repair_issue.set("")
+        self.var_repair_status.set("")
+        self.var_repair_date_sent.set("")
+        self.txt_repair_notes.delete("1.0", END)
+
+    def on_repair_save(self):
+        """Save repair record"""
+        tag = self.var_repair_tag.get().strip()
+        device = self.var_repair_device.get().strip()
+        
+        if not tag or not device:
+            messagebox.showwarning("Validation", "Asset Tag and Device are required.")
+            return
+        
+        repair = {
+            "asset_tag": tag,
+            "device": device,
+            "serial": self.var_repair_serial.get().strip(),
+            "service_location": self.var_repair_location.get().strip(),
+            "contact_person": self.var_repair_contact_person.get().strip(),
+            "contact_phone": self.var_repair_contact_phone.get().strip(),
+            "issue": self.var_repair_issue.get().strip(),
+            "status": self.var_repair_status.get().strip(),
+            "date_sent": self.var_repair_date_sent.get().strip(),
+            "notes": self.txt_repair_notes.get("1.0", END).strip(),
+        }
+        
+        try:
+            if self.selected_repair_id is None:
+                self.db.add_repair(repair)
+                messagebox.showinfo("Success", "Repair record added.")
+            else:
+                self.db.update_repair(self.selected_repair_id, repair)
+                messagebox.showinfo("Success", "Repair record updated.")
+            
+            self.refresh_repairs_list()
+            self.on_repair_new()
+        except Exception as e:
+            messagebox.showerror("Error", f"Error saving: {e}")
+
+    def on_repair_delete(self):
+        """Delete repair record"""
+        if self.selected_repair_id is None:
+            messagebox.showwarning("Selection", "Select a repair record to delete.")
+            return
+        
+        if messagebox.askyesno("Confirm", "Delete this repair record?"):
+            try:
+                self.db.delete_repair(self.selected_repair_id)
+                messagebox.showinfo("Success", "Repair record deleted.")
+                self.refresh_repairs_list()
+                self.on_repair_new()
+            except Exception as e:
+                messagebox.showerror("Error", f"Error deleting: {e}")
 
 
 def main():
