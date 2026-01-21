@@ -141,6 +141,21 @@ class AssetDB:
             )
             """
         )
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS backup_laptops (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                asset_tag TEXT UNIQUE,
+                model TEXT,
+                serial TEXT,
+                status TEXT,
+                location TEXT,
+                last_used_by TEXT,
+                notes TEXT,
+                last_updated TEXT
+            )
+            """
+        )
         self.conn.commit()
 
 
@@ -259,6 +274,55 @@ class AssetDB:
     def get_all_repairs(self):
         c = self.conn.cursor()
         c.execute("SELECT * FROM repairs ORDER BY id DESC")
+        return c.fetchall()
+
+    def add_backup_laptop(self, backup):
+        c = self.conn.cursor()
+        backup['last_updated'] = datetime.utcnow().isoformat()
+        c.execute(
+            """
+            INSERT INTO backup_laptops (asset_tag, model, serial, status, location, last_used_by, notes, last_updated)
+            VALUES (:asset_tag, :model, :serial, :status, :location, :last_used_by, :notes, :last_updated)
+            """,
+            backup
+        )
+        self.conn.commit()
+        return c.lastrowid
+
+    def update_backup_laptop(self, backup_id, backup):
+        c = self.conn.cursor()
+        backup['last_updated'] = datetime.utcnow().isoformat()
+        backup['id'] = backup_id
+        c.execute(
+            """
+            UPDATE backup_laptops SET
+              asset_tag=:asset_tag,
+              model=:model,
+              serial=:serial,
+              status=:status,
+              location=:location,
+              last_used_by=:last_used_by,
+              notes=:notes,
+              last_updated=:last_updated
+            WHERE id=:id
+            """,
+            backup
+        )
+        self.conn.commit()
+
+    def delete_backup_laptop(self, backup_id):
+        c = self.conn.cursor()
+        c.execute("DELETE FROM backup_laptops WHERE id=?", (backup_id,))
+        self.conn.commit()
+
+    def get_backup_laptop_by_id(self, backup_id):
+        c = self.conn.cursor()
+        c.execute("SELECT * FROM backup_laptops WHERE id=?", (backup_id,))
+        return c.fetchone()
+
+    def get_backup_laptops(self):
+        c = self.conn.cursor()
+        c.execute("SELECT * FROM backup_laptops ORDER BY id DESC")
         return c.fetchall()
 
 
@@ -491,15 +555,20 @@ class AssetApp:
         # Create tabs
         self.tab_assets = Frame(self.notebook, bg=BG_COLOR)
         self.tab_repairs = Frame(self.notebook, bg=BG_COLOR)
+        self.tab_backuplaptops = Frame(self.notebook, bg=BG_COLOR)
         
         self.notebook.add(self.tab_assets, text="Assets")
         self.notebook.add(self.tab_repairs, text="External Repairs")
+        self.notebook.add(self.tab_backuplaptops, text="Backup Laptops")
         
         # Build Assets tab
         self.build_assets_tab()
         
         # Build Repairs tab
         self.build_repairs_tab()
+        
+        # Build Backup Laptops tab
+        self.build_backuplaptops_tab()
 
     def build_assets_tab(self):
         """Build the main assets management tab"""
@@ -776,6 +845,123 @@ class AssetApp:
         # Initialize repairs data
         self.selected_repair_id = None
         self.refresh_repairs_list()
+
+    def build_backuplaptops_tab(self):
+        """Build the backup laptops management tab"""
+        # Header
+        header = Frame(self.tab_backuplaptops, bg=PRIMARY_COLOR)
+        header.pack(fill=X, padx=0, pady=0)
+        Label(header, text="Backup Laptops", font=('Segoe UI', 13, 'bold'), bg=PRIMARY_COLOR, fg="white").pack(anchor="w", padx=12, pady=10)
+        
+        # Create main container
+        main_frame = Frame(self.tab_backuplaptops, bg=BG_COLOR)
+        main_frame.pack(fill=BOTH, expand=True, padx=12, pady=12)
+        
+        # Create paned window for form and list
+        backup_paned = ttk.PanedWindow(main_frame, orient='horizontal')
+        backup_paned.pack(fill=BOTH, expand=True)
+        
+        # LEFT PANEL - Backup Laptops Form
+        left_backup = Frame(backup_paned, bg=BG_COLOR, width=450)
+        backup_paned.add(left_backup, weight=0)
+        
+        # Canvas and scrollbar
+        backup_canvas = Canvas(left_backup, bg=BG_COLOR, highlightthickness=0)
+        backup_scrollbar = ttk.Scrollbar(left_backup, orient='vertical', command=backup_canvas.yview)
+        backup_canvas.configure(yscrollcommand=backup_scrollbar.set)
+        
+        backup_canvas.pack(side=LEFT, fill=BOTH, expand=True)
+        backup_scrollbar.pack(side=RIGHT, fill=Y)
+        
+        # Create scrollable frame
+        backup_form = Frame(backup_canvas, bg=BG_COLOR)
+        backup_canvas.create_window((0, 0), window=backup_form, anchor="nw")
+        
+        def on_backup_frame_configure(event=None):
+            backup_canvas.configure(scrollregion=backup_canvas.bbox("all"))
+        backup_form.bind("<Configure>", on_backup_frame_configure)
+        
+        # Backup Laptops Form Fields
+        self._section_label(backup_form, "Laptop Information")
+        self.var_backup_tag = StringVar()
+        self.var_backup_model = StringVar()
+        self.var_backup_serial = StringVar()
+        self._create_input_field(backup_form, "Asset Tag", self.var_backup_tag)
+        self._create_input_field(backup_form, "Model", self.var_backup_model)
+        self._create_input_field(backup_form, "Serial Number", self.var_backup_serial)
+        
+        self._section_label(backup_form, "Deployment Information")
+        self.var_backup_status = StringVar()
+        self.var_backup_location = StringVar()
+        self.var_backup_last_used = StringVar()
+        self._create_input_field(backup_form, "Status (Available/In Use/Maintenance)", self.var_backup_status)
+        self._create_input_field(backup_form, "Location", self.var_backup_location)
+        self._create_input_field(backup_form, "Last Used By", self.var_backup_last_used)
+        
+        self._section_label(backup_form, "Additional Notes")
+        Label(backup_form, text="Notes", font=('Segoe UI', 9, 'bold'), bg=BG_COLOR, fg="#34495E").pack(anchor="w", padx=12, pady=(4, 2))
+        self.txt_backup_notes = Text(backup_form, font=('Segoe UI', 9), height=6, bg="white", fg=TEXT_COLOR, relief="solid", borderwidth=1)
+        self.txt_backup_notes.pack(fill=BOTH, padx=12, pady=(0, 12))
+        
+        # Action buttons
+        backup_action_frame = Frame(backup_form, bg=BG_COLOR)
+        backup_action_frame.pack(fill=X, padx=12, pady=(0, 12))
+        
+        Button(backup_action_frame, text="New", command=self.on_backup_new, font=('Segoe UI', 9, 'bold'),
+               bg=SECONDARY_COLOR, fg="white", padx=6, pady=7, relief="flat", cursor="hand2").pack(side=LEFT, padx=(0, 4), fill=X, expand=True)
+        Button(backup_action_frame, text="Save", command=self.on_backup_save, font=('Segoe UI', 9, 'bold'),
+               bg=SUCCESS_COLOR, fg="white", padx=6, pady=7, relief="flat", cursor="hand2").pack(side=LEFT, padx=(0, 4), fill=X, expand=True)
+        Button(backup_action_frame, text="Delete", command=self.on_backup_delete, font=('Segoe UI', 9, 'bold'),
+               bg=DANGER_COLOR, fg="white", padx=6, pady=7, relief="flat", cursor="hand2").pack(side=LEFT, fill=X, expand=True)
+        
+        # RIGHT PANEL - Backup Laptops List
+        right_backup = Frame(backup_paned, bg=BG_COLOR)
+        backup_paned.add(right_backup, weight=1)
+        
+        # List header
+        backup_list_header = Frame(right_backup, bg=PRIMARY_COLOR)
+        backup_list_header.pack(fill=X, padx=0, pady=0)
+        Label(backup_list_header, text="Backup Laptops List", font=('Segoe UI', 13, 'bold'), bg=PRIMARY_COLOR, fg="white").pack(anchor="w", padx=12, pady=10)
+        
+        # TreeView with scrollbars
+        backup_tree_frame = Frame(right_backup, bg=BG_COLOR)
+        backup_tree_frame.pack(fill=BOTH, expand=True, padx=12, pady=12)
+        
+        backup_vsb = ttk.Scrollbar(backup_tree_frame, orient='vertical')
+        backup_hsb = ttk.Scrollbar(backup_tree_frame, orient='horizontal')
+        
+        self.backup_tree = ttk.Treeview(backup_tree_frame, columns=("id", "tag", "model", "status", "location", "last_used"), 
+                                show="headings", yscrollcommand=backup_vsb.set, xscrollcommand=backup_hsb.set, height=20)
+        
+        backup_vsb.config(command=self.backup_tree.yview)
+        backup_hsb.config(command=self.backup_tree.xview)
+        
+        self.backup_tree.heading("id", text="ID")
+        self.backup_tree.heading("tag", text="Asset Tag")
+        self.backup_tree.heading("model", text="Model")
+        self.backup_tree.heading("status", text="Status")
+        self.backup_tree.heading("location", text="Location")
+        self.backup_tree.heading("last_used", text="Last Used By")
+        
+        self.backup_tree.column("id", width=45, anchor="center")
+        self.backup_tree.column("tag", width=100)
+        self.backup_tree.column("model", width=120)
+        self.backup_tree.column("status", width=120)
+        self.backup_tree.column("location", width=120)
+        self.backup_tree.column("last_used", width=120)
+        
+        self.backup_tree.grid(row=0, column=0, sticky='nsew')
+        backup_vsb.grid(row=0, column=1, sticky='ns')
+        backup_hsb.grid(row=1, column=0, sticky='ew')
+        
+        backup_tree_frame.grid_rowconfigure(0, weight=1)
+        backup_tree_frame.grid_columnconfigure(0, weight=1)
+        
+        self.backup_tree.bind("<Double-1>", self.on_backup_tree_double_click)
+        
+        # Initialize backup laptops data
+        self.selected_backup_id = None
+        self.refresh_backup_laptops_list()
 
     def _section_label(self, parent, text):
         """Create a section label"""
@@ -1116,6 +1302,88 @@ class AssetApp:
                 messagebox.showinfo("Success", "Repair record deleted.")
                 self.refresh_repairs_list()
                 self.on_repair_new()
+            except Exception as e:
+                messagebox.showerror("Error", f"Error deleting: {e}")
+
+    def refresh_backup_laptops_list(self):
+        """Refresh the backup laptops list"""
+        rows = self.db.get_backup_laptops()
+        self.backup_tree.delete(*self.backup_tree.get_children())
+        for row in rows:
+            self.backup_tree.insert("", END, values=(row[0], row[1], row[2], row[4], row[5], row[6]))
+
+    def on_backup_tree_double_click(self, event):
+        """Load selected backup laptop record"""
+        item = self.backup_tree.selection()
+        if not item:
+            return
+        
+        row = self.db.get_backup_laptop_by_id(self.backup_tree.item(item[0], 'values')[0])
+        if row:
+            self.selected_backup_id = row[0]
+            self.var_backup_tag.set(row[1] or "")
+            self.var_backup_model.set(row[2] or "")
+            self.var_backup_serial.set(row[3] or "")
+            self.var_backup_status.set(row[4] or "")
+            self.var_backup_location.set(row[5] or "")
+            self.var_backup_last_used.set(row[6] or "")
+            self.txt_backup_notes.delete("1.0", END)
+            self.txt_backup_notes.insert("1.0", row[7] or "")
+
+    def on_backup_new(self):
+        """Clear form for new backup laptop record"""
+        self.selected_backup_id = None
+        self.var_backup_tag.set("")
+        self.var_backup_model.set("")
+        self.var_backup_serial.set("")
+        self.var_backup_status.set("")
+        self.var_backup_location.set("")
+        self.var_backup_last_used.set("")
+        self.txt_backup_notes.delete("1.0", END)
+
+    def on_backup_save(self):
+        """Save backup laptop record"""
+        tag = self.var_backup_tag.get().strip()
+        
+        if not tag:
+            messagebox.showwarning("Validation", "Asset Tag is required.")
+            return
+        
+        backup = {
+            "asset_tag": tag,
+            "model": self.var_backup_model.get().strip(),
+            "serial": self.var_backup_serial.get().strip(),
+            "status": self.var_backup_status.get().strip(),
+            "location": self.var_backup_location.get().strip(),
+            "last_used_by": self.var_backup_last_used.get().strip(),
+            "notes": self.txt_backup_notes.get("1.0", END).strip(),
+        }
+        
+        try:
+            if self.selected_backup_id is None:
+                self.db.add_backup_laptop(backup)
+                messagebox.showinfo("Success", "Backup laptop added.")
+            else:
+                self.db.update_backup_laptop(self.selected_backup_id, backup)
+                messagebox.showinfo("Success", "Backup laptop updated.")
+            
+            self.refresh_backup_laptops_list()
+            self.on_backup_new()
+        except Exception as e:
+            messagebox.showerror("Error", f"Error saving: {e}")
+
+    def on_backup_delete(self):
+        """Delete backup laptop record"""
+        if self.selected_backup_id is None:
+            messagebox.showwarning("Selection", "Select a backup laptop to delete.")
+            return
+        
+        if messagebox.askyesno("Confirm", "Delete this backup laptop?"):
+            try:
+                self.db.delete_backup_laptop(self.selected_backup_id)
+                messagebox.showinfo("Success", "Backup laptop deleted.")
+                self.refresh_backup_laptops_list()
+                self.on_backup_new()
             except Exception as e:
                 messagebox.showerror("Error", f"Error deleting: {e}")
 
