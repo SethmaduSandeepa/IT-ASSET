@@ -356,81 +356,35 @@ def generate_barcode(asset_tag, contact_info=None, out_dir=BARCODE_DIR):
         safe_name = "".join(c for c in asset_tag if c.isalnum() or c in ("-", "_"))
         filepath = os.path.join(out_dir, f"{safe_name}.png")
         
+        import barcode
+        from barcode.writer import ImageWriter
         from PIL import Image, ImageDraw, ImageFont
+        from io import BytesIO
         
-        # Code128 encoding
-        def encode_code128(text):
-            """Code128B encoding"""
-            code128_table = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~'
-            patterns = [
-                '11011001100', '11001101100', '11001100110', '10010011000',
-                '10010001100', '10001001100', '10011001000', '10011000100',
-                '10001100100', '11010011000', '11010001100', '11010001000',
-                '10110011000', '10011011000', '10011001100', '10110001100',
-                '10001011000', '10010111000', '10010110100', '10110010100',
-                '10110010010', '10011010100', '10011010010', '10110101000',
-                '10110100100', '10110010010', '10101011000', '10100110100',
-                '10010110010', '10101001100', '10100101100', '10010100110',
-                '11010010100', '11010010010', '11010001010', '11010100010',
-                '10110010010', '10011010010', '10101010100', '10100110010',
-                '10010101010', '11010101000', '11010100100', '11010010100',
-                '10101101100', '10100110110', '10010110110', '10101011010',
-                '10100101110', '10010101110', '10111010100', '10111010010',
-                '10111001010', '10110101010', '10101110100', '10101100110',
-                '10100110110', '11101011010', '11101001110', '11100101110',
-                '11010111010', '11101011100', '11101001100', '11100101100',
-                '10111011000', '10111001100', '10110110100', '10110110010',
-                '10110001010', '10101111000', '10100111100', '10010111100',
-                '11000101110', '11000100110', '10001100110', '11010001110',
-                '11010100100', '10010100110', '11101001010', '11100101010',
-                '10101100100', '10100010110', '10110101100', '10100110100',
-                '10010110100', '10101001110', '10100101110', '10010101110',
-                '11101010010', '11100100110', '11010010110', '10101011100',
-                '10100101110', '10010110110', '11101010010', '11100100110',
-                '10101011100', '10100101110', '10010110110', '11000101011',
-                '11000100111', '11000111001', '11000110001', '10011101100',
-                '10011100110', '10110110010', '10110110001', '10010110110',
-                '11110010010', '11110010100', '10010110110', '11110100100',
-                '11110101000', '11110101010', '11110100110', '11110010110',
-                '10001101100', '10001100110', '11110010100', '10001100110',
-                '11110100010', '11110100100', '11110101000'
-            ]
-            
-            result = '1011'  # Start code
-            for char in text:
-                if char in code128_table:
-                    idx = code128_table.index(char)
-                    if idx < len(patterns):
-                        result += patterns[idx]
-            result += '11100111011'  # Stop code
-            return result
+        # Generate Code128 barcode using python-barcode library
+        # Remove any special characters that might cause encoding issues
+        barcode_data = asset_tag.replace(" ", "").replace("/", "-")
         
-        # Generate barcode pattern
-        barcode_str = encode_code128(asset_tag)
-        bar_width = 2
-        bar_height = 60  # Optimized for thermal printer
+        # Create barcode using the proper Code128 implementation
+        barcode_obj = barcode.get('code128', barcode_data, writer=ImageWriter())
         
-        # Create barcode image
-        barcode_width = len(barcode_str) * bar_width
-        barcode_img = Image.new('RGB', (barcode_width, bar_height), color='white')
-        draw_barcode = ImageDraw.Draw(barcode_img)
+        # Generate barcode image without text (we'll add it ourselves)
+        # Render to bytes buffer
+        barcode_buffer = BytesIO()
+        barcode_obj.write(barcode_buffer, {'write_text': False})
+        barcode_buffer.seek(0)
+        barcode_img = Image.open(barcode_buffer).convert('RGB')
         
-        # Draw bars
-        x = 0
-        for bit in barcode_str:
-            if bit == '1':
-                draw_barcode.rectangle([x, 0, x + bar_width, bar_height], fill='black')
-            x += bar_width
+        # Resize barcode for optimal thermal printer output
+        barcode_img = barcode_img.resize((300, 60), Image.Resampling.LANCZOS)
         
-        # Create canvas - optimized for thermal printer width (typically 80mm = ~300px)
-        # Need more height for asset tag + contact info
-        canvas_height = bar_height + 65 if contact_info else bar_height + 40
-        canvas_width = max(barcode_width, 380)
+        # Create canvas - optimized for thermal printer width (80mm = ~300px at 203 DPI)
+        canvas_height = 60 + 65 if contact_info else 60 + 40
+        canvas_width = 300
         canvas = Image.new('RGB', (canvas_width, canvas_height), color='white')
         
-        # Paste barcode centered
-        x_offset = (canvas_width - barcode_width) // 2
-        canvas.paste(barcode_img, (x_offset, 0))
+        # Paste barcode at top, centered
+        canvas.paste(barcode_img, (0, 0))
         
         # Draw asset tag text and contact info
         draw = ImageDraw.Draw(canvas)
@@ -448,7 +402,7 @@ def generate_barcode(asset_tag, contact_info=None, out_dir=BARCODE_DIR):
         tag_bbox = draw.textbbox((0, 0), tag_text, font=font_tag)
         tag_width = tag_bbox[2] - tag_bbox[0]
         tag_x = (canvas_width - tag_width) // 2
-        draw.text((tag_x, bar_height + 5), tag_text, fill='black', font=font_tag)
+        draw.text((tag_x, 65), tag_text, fill='black', font=font_tag)
         
         # Draw contact info if provided
         if contact_info:
@@ -456,10 +410,10 @@ def generate_barcode(asset_tag, contact_info=None, out_dir=BARCODE_DIR):
             contact_bbox = draw.textbbox((0, 0), contact_text, font=font_contact)
             contact_width = contact_bbox[2] - contact_bbox[0]
             contact_x = (canvas_width - contact_width) // 2
-            draw.text((contact_x, bar_height + 30), contact_text, fill='black', font=font_contact)
+            draw.text((contact_x, 85), contact_text, fill='black', font=font_contact)
         
         # Save image
-        canvas.save(filepath)
+        canvas.save(filepath, dpi=(203, 203))
         return filepath
         
     except Exception as e:

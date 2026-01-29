@@ -1,0 +1,33 @@
+IT ASSET MANAGER - SOFTWARE LICENSE
+
+Copyright (c) 2026 Your Organization
+
+TERMS AND CONDITIONS
+
+1. GRANT OF LICENSE
+This software is provided "as-is" for use within your organization. You may install and use this software on computers you own or have authorized access to.
+
+2. RESTRICTIONS
+You may not:
+- Redistribute this software without permission
+- Modify or reverse engineer the software
+- Use this software for commercial purposes without a separate license agreement
+
+3. DISCLAIMER OF WARRANTIES
+This software is provided without warranty of any kind, either express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose, and non-infringement.
+
+4. LIMITATION OF LIABILITY
+In no event shall the organization be liable for any damages (including, without limitation, direct, indirect, incidental, special, consequential, or punitive damages) arising out of or related to this software.
+
+5. TERMINATION
+This license is effective until terminated. Your rights will automatically terminate if you fail to comply with any terms of this agreement.
+
+6. GOVERNING LAW
+This agreement shall be governed by and construed in accordance with the laws of your jurisdiction.
+
+7. ENTIRE AGREEMENT
+This agreement constitutes the entire agreement between you and the organization regarding the use of this software.
+
+For questions or licensing inquiries, contact your IT department.
+
+Last Updated: January 8, 2026
